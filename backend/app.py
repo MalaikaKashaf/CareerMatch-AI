@@ -11,7 +11,7 @@ from google import genai
 load_dotenv()
 
 app = Flask(__name__)
-CORS(app, origins=["http://localhost:5173", "http://localhost:4178"])
+CORS(app, resources={r"/api/*": {"origins": ["https://career-match-ai-gamma-sooty.vercel.app", "http://localhost:5173", "http://localhost:4178"]}})
 
 os.makedirs(app.instance_path, exist_ok=True)
 app.config["SQLALCHEMY_DATABASE_URI"] = "sqlite:///" + os.path.join(
