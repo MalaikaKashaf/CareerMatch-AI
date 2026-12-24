@@ -198,7 +198,7 @@ def optimize_cv_with_gemini(target_role, lines):
     if client is None:
         return fallback_cv_optimization(target_role, lines), "fallback"
 
-    model_name = os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip() or "gemini-2.5-flash"
+    model_name = os.getenv("GEMINI_MODEL", "gemini-2.0-flash").strip() or "gemini-2.0-flash"
     prompt = f"""
 Rewrite the following CV bullet points for a candidate targeting "{target_role}".
 Keep each bullet truthful to the original wording without inventing fake metrics; use strong action verbs and clarity.
@@ -255,7 +255,7 @@ def eval_interview_logic(role, question, answer):
     if client is None:
         return fallback, "fallback"
     try:
-        model_name = os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip() or "gemini-2.5-flash"
+        model_name = os.getenv("GEMINI_MODEL", "gemini-2.0-flash").strip() or "gemini-2.0-flash"
         prompt = (
             f"Evaluate this interview answer for {role}. "
             "Return ONLY valid JSON with keys: score (0-100 int), clarity (0-100 int), "
