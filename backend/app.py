@@ -132,7 +132,7 @@ def analyze_with_gemini(job_title, company, jd_text, cv_text):
     if client is None:
         return fallback_analysis(job_title, company, jd_text, cv_text), "fallback"
 
-    model_name = os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip() or "gemini-2.5-flash"
+    model_name = os.getenv("GEMINI_MODEL", "gemini-2.0-flash").strip() or "gemini-2.0-flash"
     prompt = f"""
 Evaluate how well the candidate's CV matches the job description.
 Return ONLY valid JSON with keys:
