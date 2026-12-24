@@ -1,7 +1,8 @@
 ﻿import axios from "axios";
 
-const API_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:5000/api";
+const RAW_BASE_URL =
+  import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:5000";
+const API_BASE_URL = `${RAW_BASE_URL.replace(/\/+$/, "")}/api`;
 
 export const apiClient = axios.create({
   baseURL: API_BASE_URL,
@@ -9,7 +10,7 @@ export const apiClient = axios.create({
 });
 
 export async function checkBackendHealth() {
-  const response = await apiClient.get("/health");
+  const response = await apiClient.get("/history");
   return response.data;
 }
 
