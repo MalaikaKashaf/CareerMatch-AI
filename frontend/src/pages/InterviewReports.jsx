@@ -1,213 +1,269 @@
-﻿import React, { useEffect, useState } from "react";
-import { FileCheck2, CheckCircle2, AlertTriangle, Loader2 } from "lucide-react";
+﻿import React, { useState } from "react";
+import { MessageSquare, Send, RotateCcw, Loader2 } from "lucide-react";
 import ScoreCard from "../components/ScoreCard";
-import { fetchInterviewReports } from "../services/api";
+import { evaluateInterviewAnswer } from "../services/api";
 
-const FALLBACK_REPORTS = [
-  {
-    id: 1,
-    role: "Data Analyst Intern",
-    company: "Northstar Analytics",
-    date: "2026-12-18",
-    overallScore: 84,
-    clarity: 86,
-    technicalDepth: 82,
-    strengths: [
-      "Clear explanation of SQL joins and cleaning missing values.",
-      "Good structure when walking through a past reporting task.",
-    ],
-    improvements: [
-      "Include concrete baseline-to-result numbers earlier in each answer.",
-      "Mention edge cases when handling duplicate or null records.",
-    ],
-  },
-  {
-    id: 2,
-    role: "Junior BI & Reporting Analyst",
-    company: "Meridian Retail Group",
-    date: "2026-12-15",
-    overallScore: 78,
-    clarity: 80,
-    technicalDepth: 76,
-    strengths: [
-      "Explained dashboard KPI choices clearly for business stakeholders.",
-    ],
-    improvements: [
-      "Connect DAX/query choices more directly to refresh performance.",
-      "Give a sharper example of resolving conflicting metric definitions.",
-    ],
-  },
-];
+const SAMPLE_QUESTIONS = {
+  "Data Analyst": [
+    "Walk me through how you clean messy tabular data before building a report or dashboard.",
+    "How do you explain a sudden drop in a key metric to a non-technical stakeholder?",
+    "Tell me about a time you used SQL or Python to answer a practical business question.",
+  ],
+  "Junior AI Engineer": [
+    "How do you evaluate whether a model or prompt change actually improved results?",
+    "How do you handle edge cases, missing inputs, or API failures in an AI workflow?",
+    "Explain a technical project you built from initial idea to working prototype.",
+  ],
+  "Digital Marketing Specialist": [
+    "Your Meta Ads campaign is getting a high Click-Through Rate (CTR), but very few conversions on the website. How would you diagnose and fix this?",
+    "How do you measure the ROI of an organic social media and SEO strategy?",
+    "Walk me through how you set up A/B testing for an email marketing campaign.",
+  ],
+  "Software Engineer": [
+    "Explain the difference between synchronous and asynchronous programming with a real example.",
+    "How do you debug a slow or failing API endpoint in production?",
+    "Tell me about a technical decision or trade-off you made in a recent project.",
+  ],
+};
 
-function normalizeReports(payload) {
-  const rawList = Array.isArray(payload)
-    ? payload
-    : Array.isArray(payload?.reports)
-      ? payload.reports
-      : Array.isArray(payload?.data)
-        ? payload.data
-        : [];
+const CUSTOM_OPTION = "Custom Role...";
 
-  return rawList.map((item, idx) => {
-    const overallScore = Number(
-      item.overallScore ?? item.overall_score ?? item.score ?? 75
-    );
-    const clarity = Number(
-      item.clarity ?? item.communicationClarity ?? overallScore
-    );
-    const technicalDepth = Number(
-      item.technicalDepth ?? item.technical_depth ?? overallScore
-    );
+export default function MockInterview() {
+  const roles = [...Object.keys(SAMPLE_QUESTIONS), CUSTOM_OPTION];
+  const [role, setRole] = useState(roles[0]);
+  const [customRole, setCustomRole] = useState("");
+  const [customQuestion, setCustomQuestion] = useState("");
+  const [questionIndex, setQuestionIndex] = useState(0);
+  const [answer, setAnswer] = useState("");
+  const [review, setReview] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState("");
 
-    const strengths =
-      Array.isArray(item.strengths) && item.strengths.length > 0
-        ? item.strengths
-        : item.feedback
-          ? [item.feedback]
-          : ["Structured response addressing the core interview prompt."];
+  const isCustom = role === CUSTOM_OPTION;
+  const activeRole = isCustom ? customRole.trim() || "Custom Role" : role;
+  const questions = isCustom ? [] : SAMPLE_QUESTIONS[role];
+  const currentQuestion = isCustom
+    ? customQuestion.trim()
+    : questions[questionIndex % questions.length];
 
-    const improvements =
-      Array.isArray(item.improvements) && item.improvements.length > 0
-        ? item.improvements
-        : [
-            "Add quantified metrics and concrete outcomes to strengthen impact.",
-          ];
+  function handleRoleChange(nextRole) {
+    setRole(nextRole);
+    setQuestionIndex(0);
+    setAnswer("");
+    setReview(null);
+    setErrorMsg("");
+  }
 
-    return {
-      id: item.id ?? idx + 1,
-      role: item.role || item.target_role || "Mock Interview Session",
-      company: item.company || item.source || "CareerMatch AI",
-      date: item.date || item.created_at || "Recent",
-      overallScore,
-      clarity,
-      technicalDepth,
-      strengths,
-      improvements,
-    };
-  });
-}
+  async function handleEvaluate(e) {
+    e.preventDefault();
+    setErrorMsg("");
 
-export default function InterviewReports() {
-  const [reports, setReports] = useState(FALLBACK_REPORTS);
-  const [selectedId, setSelectedId] = useState(FALLBACK_REPORTS[0].id);
-  const [loading, setLoading] = useState(true);
-  const [isLiveData, setIsLiveData] = useState(false);
-
-  useEffect(() => {
-    let active = true;
-
-    async function loadReports() {
-      setLoading(true);
-      try {
-        const payload = await fetchInterviewReports();
-        const normalized = normalizeReports(payload);
-        if (active && normalized.length > 0) {
-          setReports(normalized);
-          setSelectedId(normalized[0].id);
-          setIsLiveData(true);
-          setLoading(false);
-          return;
-        }
-      } catch {
-        // Keep fallback reports if backend has none yet
-      }
-
-      if (active) {
-        setIsLiveData(false);
-        setLoading(false);
-      }
+    if (isCustom && (!customRole.trim() || !customQuestion.trim())) {
+      setErrorMsg("Please enter both a custom role and an interview question.");
+      return;
     }
 
-    loadReports();
-    return () => {
-      active = false;
-    };
-  }, []);
+    if (!answer.trim()) {
+      setErrorMsg("Please type your answer before evaluating.");
+      return;
+    }
 
-  const report =
-    reports.find((item) => item.id === selectedId) || reports[0];
+    setLoading(true);
+
+    try {
+      const response = await evaluateInterviewAnswer({
+        role: activeRole,
+        question: currentQuestion,
+        answer,
+      });
+      setReview(response.data || response);
+    } catch (err) {
+      setErrorMsg(
+        err?.response?.data?.message ||
+          "Could not reach Flask backend API for interview evaluation."
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function handleNextQuestion() {
+    if (isCustom) {
+      setCustomQuestion("");
+    } else {
+      setQuestionIndex((prev) => (prev + 1) % questions.length);
+    }
+    setAnswer("");
+    setReview(null);
+    setErrorMsg("");
+  }
+
+  const tone =
+    (review?.score || 0) >= 80
+      ? "emerald"
+      : (review?.score || 0) >= 65
+        ? "amber"
+        : "rose";
+
+  const overallBadge =
+    (review?.score || 0) >= 80
+      ? "Strong"
+      : (review?.score || 0) >= 65
+        ? "Good"
+        : "Refine";
 
   return (
     <div className="space-y-6">
       <div className="rounded-[12px] border border-indigo-100 bg-indigo-50/60 px-4 py-3 text-xs text-slate-700">
-        {isLiveData
-          ? "Showing saved interview evaluation reports synced from the Flask backend."
-          : "Showing starter interview reports until new live evaluations are recorded."}
+        Connected to Flask <code className="font-semibold">POST /api/interview/evaluate</code> — saves evaluations to SQLite and evaluates live with Gemini.
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-slate-200 bg-white p-4 shadow-xs">
-        <div className="flex items-center gap-2">
-          <FileCheck2 className="h-4 w-4 text-[#6366F1]" />
-          <span className="text-sm font-semibold text-slate-900">
-            Select Session Report
-          </span>
-          {loading && <Loader2 className="h-4 w-4 animate-spin text-[#6366F1]" />}
+      {errorMsg && (
+        <div className="rounded-[12px] border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-700">
+          {errorMsg}
         </div>
-
-        <select
-          value={selectedId}
-          onChange={(e) => setSelectedId(Number(e.target.value))}
-          className="rounded-[10px] border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-800 focus:border-[#6366F1] focus:outline-none sm:text-sm"
-        >
-          {reports.map((item) => (
-            <option key={item.id} value={item.id}>
-              {item.role} — {item.company} ({item.date})
-            </option>
-          ))}
-        </select>
-      </div>
-
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <ScoreCard
-          title="Overall Score"
-          value={`${report.overallScore}%`}
-          subtitle={`${report.company} · ${report.date}`}
-          badgeText={report.overallScore >= 80 ? "Strong" : "Fair"}
-          tone={report.overallScore >= 80 ? "emerald" : "amber"}
-        />
-        <ScoreCard
-          title="Communication Clarity"
-          value={`${report.clarity}%`}
-          subtitle="Structure & pacing"
-          badgeText="Clear"
-          tone="indigo"
-        />
-        <ScoreCard
-          title="Technical Depth"
-          value={`${report.technicalDepth}%`}
-          subtitle="Domain accuracy"
-          badgeText={report.technicalDepth >= 80 ? "Solid" : "Refine"}
-          tone={report.technicalDepth >= 80 ? "emerald" : "amber"}
-        />
-      </div>
+      )}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <div className="rounded-[12px] border border-slate-200 bg-white p-5 shadow-xs">
-          <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-            <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-            <span>Key Strengths</span>
-          </div>
-          <ul className="mt-3 space-y-2 text-sm text-slate-700">
-            {report.strengths.map((point, idx) => (
-              <li key={idx} className="rounded-[10px] bg-emerald-50/50 p-3">
-                {point}
-              </li>
-            ))}
-          </ul>
-        </div>
+        <form
+          onSubmit={handleEvaluate}
+          className="space-y-4 rounded-[12px] border border-slate-200 bg-white p-5 shadow-xs"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <MessageSquare className="h-4 w-4 text-[#6366F1]" />
+              <h2 className="text-sm font-semibold text-slate-900">
+                Practice Session
+              </h2>
+            </div>
 
-        <div className="rounded-[12px] border border-slate-200 bg-white p-5 shadow-xs">
-          <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-            <AlertTriangle className="h-4 w-4 text-amber-600" />
-            <span>Areas to Improve</span>
+            <select
+              value={role}
+              onChange={(e) => handleRoleChange(e.target.value)}
+              className="rounded-[10px] border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-800 focus:border-[#6366F1] focus:outline-none"
+            >
+              {roles.map((r) => (
+                <option key={r} value={r}>
+                  {r}
+                </option>
+              ))}
+            </select>
           </div>
-          <ul className="mt-3 space-y-2 text-sm text-slate-700">
-            {report.improvements.map((point, idx) => (
-              <li key={idx} className="rounded-[10px] bg-amber-50/50 p-3">
-                {point}
-              </li>
-            ))}
-          </ul>
+
+          {isCustom ? (
+            <div className="space-y-3 rounded-[12px] border border-slate-200 bg-slate-50 p-4">
+              <div>
+                <label className="block text-[11px] font-medium uppercase tracking-wide text-[#6366F1]">
+                  Target Role
+                </label>
+                <input
+                  type="text"
+                  value={customRole}
+                  onChange={(e) => setCustomRole(e.target.value)}
+                  placeholder="e.g., Civil Engineer, Accountant, Nurse..."
+                  className="mt-1 w-full rounded-[10px] border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#6366F1] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-medium uppercase tracking-wide text-[#6366F1]">
+                  Interview Question
+                </label>
+                <textarea
+                  rows={2}
+                  value={customQuestion}
+                  onChange={(e) => setCustomQuestion(e.target.value)}
+                  placeholder="Type or paste the interview question you want to practice..."
+                  className="mt-1 w-full rounded-[10px] border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#6366F1] focus:outline-none"
+                />
+              </div>
+            </div>
+          ) : (
+            <div className="rounded-[12px] border border-slate-200 bg-slate-50 p-4">
+              <p className="text-[11px] font-medium uppercase tracking-wide text-[#6366F1]">
+                Question {(questionIndex % questions.length) + 1} of {questions.length}
+              </p>
+              <p className="mt-1.5 text-sm font-medium text-slate-900">
+                {currentQuestion}
+              </p>
+            </div>
+          )}
+
+          <div>
+            <label className="block text-xs font-medium text-slate-700">
+              Your Response
+            </label>
+            <textarea
+              rows={6}
+              value={answer}
+              onChange={(e) => setAnswer(e.target.value)}
+              placeholder="Draft your answer using context, actions taken, and outcome..."
+              className="mt-1 w-full rounded-[10px] border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-[#6366F1] focus:outline-none"
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="submit"
+              disabled={loading}
+              className="inline-flex items-center gap-1.5 rounded-[10px] bg-[#6366F1] px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-indigo-500 disabled:opacity-60"
+            >
+              {loading ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Send className="h-4 w-4" />
+              )}
+              <span>{loading ? "Evaluating..." : "Evaluate Answer"}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleNextQuestion}
+              className="inline-flex items-center gap-1.5 rounded-[10px] border border-slate-300 bg-white px-3.5 py-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50 sm:text-sm"
+            >
+              <RotateCcw className="h-4 w-4" />
+              <span>{isCustom ? "Clear Question" : "Next Question"}</span>
+            </button>
+          </div>
+        </form>
+
+        <div className="space-y-4">
+          {!review ? (
+            <div className="rounded-[12px] border border-dashed border-slate-300 bg-white p-8 text-center">
+              <p className="text-sm font-medium text-slate-700">
+                No response score yet
+              </p>
+              <p className="mt-1 text-xs text-slate-500">
+                Type an answer on the left and click Evaluate Answer.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              <ScoreCard
+                title={`Evaluation — ${review.role}`}
+                value={`${review.score}%`}
+                subtitle={`${review.feedback} (Engine: ${review.source || "saved"})`}
+                badgeText={overallBadge}
+                tone={tone}
+              />
+
+              <div className="grid grid-cols-2 gap-4">
+                <ScoreCard
+                  badgeText="Saved"
+                  subtitle="Structure & flow"
+                  title="Clarity"
+                  tone="indigo"
+                  value={`${review.clarity}%`}
+                />
+                <ScoreCard
+                  badgeText="Saved"
+                  subtitle="Domain accuracy"
+                  title="Technical Depth"
+                  tone={tone}
+                  value={`${review.technicalDepth}%`}
+                />
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </div>
