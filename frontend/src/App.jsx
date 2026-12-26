@@ -8,6 +8,7 @@ import CvOptimizer from "./pages/CvOptimizer";
 import MockInterview from "./pages/MockInterview";
 import InterviewReports from "./pages/InterviewReports";
 import ApplicationHistory from "./pages/ApplicationHistory";
+import Settings from "./pages/Settings";
 import { checkBackendHealth } from "./services/api";
 
 const ROUTE_TITLES = {
@@ -69,7 +70,7 @@ function Shell() {
             <Route path="/interview" element={<MockInterview />} />
             <Route path="/report" element={<InterviewReports />} />
             <Route path="/history" element={<ApplicationHistory />} />
-            <Route path="/settings" element={<PlaceholderPage name="Settings" />} />
+            <Route path="/settings" element={<Settings />} />
           </Routes>
         </main>
       </div>
