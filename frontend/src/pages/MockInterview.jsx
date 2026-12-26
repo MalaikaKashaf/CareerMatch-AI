@@ -1,4 +1,4 @@
-﻿import React, { useState } from "react";
+import React, { useState } from "react";
 import { MessageSquare, Send, RotateCcw, Loader2 } from "lucide-react";
 import ScoreCard from "../components/ScoreCard";
 import { evaluateInterviewAnswer } from "../services/api";
@@ -14,19 +14,37 @@ const SAMPLE_QUESTIONS = {
     "How do you handle edge cases, missing inputs, or API failures in an AI workflow?",
     "Explain a technical project you built from initial idea to working prototype.",
   ],
+  "Digital Marketing Specialist": [
+    "Your Meta Ads campaign is getting a high Click-Through Rate (CTR), but very few conversions on the website. How would you diagnose and fix this?",
+    "How do you measure the ROI of an organic social media and SEO strategy?",
+    "Walk me through how you set up A/B testing for an email marketing campaign.",
+  ],
+  "Software Engineer": [
+    "Explain the difference between synchronous and asynchronous programming with a real example.",
+    "How do you debug a slow or failing API endpoint in production?",
+    "Tell me about a technical decision or trade-off you made in a recent project.",
+  ],
 };
 
+const CUSTOM_OPTION = "Custom Role...";
+
 export default function MockInterview() {
-  const roles = Object.keys(SAMPLE_QUESTIONS);
+  const roles = [...Object.keys(SAMPLE_QUESTIONS), CUSTOM_OPTION];
   const [role, setRole] = useState(roles[0]);
+  const [customRole, setCustomRole] = useState("");
+  const [customQuestion, setCustomQuestion] = useState("");
   const [questionIndex, setQuestionIndex] = useState(0);
   const [answer, setAnswer] = useState("");
   const [review, setReview] = useState(null);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
 
-  const questions = SAMPLE_QUESTIONS[role];
-  const currentQuestion = questions[questionIndex % questions.length];
+  const isCustom = role === CUSTOM_OPTION;
+  const activeRole = isCustom ? customRole.trim() || "Custom Role" : role;
+  const questions = isCustom ? [] : SAMPLE_QUESTIONS[role];
+  const currentQuestion = isCustom
+    ? customQuestion.trim()
+    : questions[questionIndex % questions.length];
 
   function handleRoleChange(nextRole) {
     setRole(nextRole);
@@ -39,19 +57,30 @@ export default function MockInterview() {
   async function handleEvaluate(e) {
     e.preventDefault();
     setErrorMsg("");
+
+    if (isCustom && (!customRole.trim() || !customQuestion.trim())) {
+      setErrorMsg("Please enter both a custom role and an interview question.");
+      return;
+    }
+
+    if (!answer.trim()) {
+      setErrorMsg("Please type your answer before evaluating.");
+      return;
+    }
+
     setLoading(true);
 
     try {
       const response = await evaluateInterviewAnswer({
-        role,
+        role: activeRole,
         question: currentQuestion,
         answer,
       });
-      setReview(response.data);
+      setReview(response.data || response);
     } catch (err) {
       setErrorMsg(
         err?.response?.data?.message ||
-          "Could not reach Flask backend at http://127.0.0.1:5000/api/interview/evaluate."
+          "Could not reach Flask backend API for interview evaluation."
       );
     } finally {
       setLoading(false);
@@ -59,7 +88,11 @@ export default function MockInterview() {
   }
 
   function handleNextQuestion() {
-    setQuestionIndex((prev) => (prev + 1) % questions.length);
+    if (isCustom) {
+      setCustomQuestion("");
+    } else {
+      setQuestionIndex((prev) => (prev + 1) % questions.length);
+    }
     setAnswer("");
     setReview(null);
     setErrorMsg("");
@@ -82,7 +115,7 @@ export default function MockInterview() {
   return (
     <div className="space-y-6">
       <div className="rounded-[12px] border border-indigo-100 bg-indigo-50/60 px-4 py-3 text-xs text-slate-700">
-        Connected to Flask <code className="font-semibold">POST /api/interview/evaluate</code> — saves evaluations to SQLite and uses Gemini when <code className="font-semibold">GEMINI_API_KEY</code> is configured.
+        Connected to Flask <code className="font-semibold">POST /api/interview/evaluate</code> — saves evaluations to SQLite and evaluates live with Gemini.
       </div>
 
       {errorMsg && (
@@ -117,14 +150,43 @@ export default function MockInterview() {
             </select>
           </div>
 
-          <div className="rounded-[12px] border border-slate-200 bg-slate-50 p-4">
-            <p className="text-[11px] font-medium uppercase tracking-wide text-[#6366F1]">
-              Question {(questionIndex % questions.length) + 1} of {questions.length}
-            </p>
-            <p className="mt-1.5 text-sm font-medium text-slate-900">
-              {currentQuestion}
-            </p>
-          </div>
+          {isCustom ? (
+            <div className="space-y-3 rounded-[12px] border border-slate-200 bg-slate-50 p-4">
+              <div>
+                <label className="block text-[11px] font-medium uppercase tracking-wide text-[#6366F1]">
+                  Target Role
+                </label>
+                <input
+                  type="text"
+                  value={customRole}
+                  onChange={(e) => setCustomRole(e.target.value)}
+                  placeholder="e.g., Civil Engineer, Accountant, Nurse..."
+                  className="mt-1 w-full rounded-[10px] border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#6366F1] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-medium uppercase tracking-wide text-[#6366F1]">
+                  Interview Question
+                </label>
+                <textarea
+                  rows={2}
+                  value={customQuestion}
+                  onChange={(e) => setCustomQuestion(e.target.value)}
+                  placeholder="Type or paste the interview question you want to practice..."
+                  className="mt-1 w-full rounded-[10px] border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#6366F1] focus:outline-none"
+                />
+              </div>
+            </div>
+          ) : (
+            <div className="rounded-[12px] border border-slate-200 bg-slate-50 p-4">
+              <p className="text-[11px] font-medium uppercase tracking-wide text-[#6366F1]">
+                Question {(questionIndex % questions.length) + 1} of {questions.length}
+              </p>
+              <p className="mt-1.5 text-sm font-medium text-slate-900">
+                {currentQuestion}
+              </p>
+            </div>
+          )}
 
           <div>
             <label className="block text-xs font-medium text-slate-700">
@@ -159,7 +221,7 @@ export default function MockInterview() {
               className="inline-flex items-center gap-1.5 rounded-[10px] border border-slate-300 bg-white px-3.5 py-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50 sm:text-sm"
             >
               <RotateCcw className="h-4 w-4" />
-              <span>Next Question</span>
+              <span>{isCustom ? "Clear Question" : "Next Question"}</span>
             </button>
           </div>
         </form>
