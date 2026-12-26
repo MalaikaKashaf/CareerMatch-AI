@@ -90,7 +90,7 @@ def get_gemini_client():
     api_key = os.getenv("GEMINI_API_KEY", "").strip()
     if not api_key or api_key == "your_api_key_here":
         return None
-    return genai.Client(api_key=api_key)
+    return genai.Client(api_key=api_key, http_options={'api_version': 'v1beta'})
 
 
 def fallback_analysis(job_title, company, jd_text, cv_text):
