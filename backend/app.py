@@ -1,3 +1,4 @@
+import time
 ﻿import json
 import os
 from datetime import datetime, timezone
@@ -93,6 +94,24 @@ def get_gemini_client():
     return genai.Client(api_key=api_key, http_options={'api_version': 'v1beta'})
 
 
+def generate_with_retry(client, primary_model, prompt):
+    models_to_try = [primary_model]
+    if primary_model != "gemini-3.5-flash-lite":
+        models_to_try.append("gemini-3.5-flash-lite")
+
+    last_err = None
+    for model in models_to_try:
+        for attempt in range(2):
+            try:
+                return client.models.generate_content(model=model, contents=prompt)
+            except Exception as e:
+                last_err = e
+                print(f"[Gemini Retry] model={model} attempt={attempt+1} error={e}")
+                if attempt == 0:
+                    time.sleep(1.5)
+    raise last_err
+
+
 def fallback_analysis(job_title, company, jd_text, cv_text):
     combined = f"{jd_text} {cv_text}".lower()
     candidates = [
@@ -152,7 +171,7 @@ Candidate CV:
 """.strip()
 
     try:
-        response = client.models.generate_content(model=model_name, contents=prompt)
+        response = generate_with_retry(client, model_name, prompt)
         raw_text = (response.text or "").strip()
         if raw_text.startswith("```"):
             lines = raw_text.splitlines()
@@ -211,7 +230,7 @@ Bullets:
 """.strip()
 
     try:
-        response = client.models.generate_content(model=model_name, contents=prompt)
+        response = generate_with_retry(client, model_name, prompt)
         raw_text = (response.text or "").strip()
         if raw_text.startswith("```"):
             lines_out = raw_text.splitlines()
@@ -262,7 +281,7 @@ def eval_interview_logic(role, question, answer):
             "technicalDepth (0-100 int), feedback (str), strengths (list of str), improvements (list of str).\n"
             f"Question: {question}\nAnswer: {answer}"
         )
-        resp = client.models.generate_content(model=model_name, contents=prompt)
+        resp = generate_with_retry(client, model_name, prompt)
         txt = (resp.text or "").strip()
         if txt.startswith("```"):
             txt = "\n".join(txt.splitlines()[1:-1]).strip()
