@@ -1,7 +1,7 @@
 ﻿import React, { useEffect, useState } from "react";
 import { FileCheck2, CheckCircle2, AlertTriangle, Loader2 } from "lucide-react";
 import ScoreCard from "../components/ScoreCard";
-import api from "../services/api";
+import { fetchInterviewReports } from "../services/api";
 
 const FALLBACK_REPORTS = [
   {
@@ -98,22 +98,18 @@ export default function InterviewReports() {
 
     async function loadReports() {
       setLoading(true);
-      const endpoints = ["/api/interview/reports", "/api/reports"];
-
-      for (const path of endpoints) {
-        try {
-          const res = await api.get(path);
-          const normalized = normalizeReports(res?.data);
-          if (active && normalized.length > 0) {
-            setReports(normalized);
-            setSelectedId(normalized[0].id);
-            setIsLiveData(true);
-            setLoading(false);
-            return;
-          }
-        } catch {
-          // Try next endpoint or keep fallback reports
+      try {
+        const payload = await fetchInterviewReports();
+        const normalized = normalizeReports(payload);
+        if (active && normalized.length > 0) {
+          setReports(normalized);
+          setSelectedId(normalized[0].id);
+          setIsLiveData(true);
+          setLoading(false);
+          return;
         }
+      } catch {
+        // Keep fallback reports if backend has none yet
       }
 
       if (active) {
